@@ -1,3 +1,30 @@
 <resources>
     <string name="app_name">MyPark</string>
+
+    <!-- MainActivity -->
+    <string name="location_permission_allowed">Location permission allowed</string>
+    <string name="location_permission_denied">Location permission denied</string>
+    <string name="latitude">Latitude: </string>
+    <string name="longitude"> Longitude: </string>
+    <string name="shake_dialog_title">Shake detected</string>
+    <string name="shake_dialog_message">Do you want to park here?</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+
+    <!-- SecondActivity -->
+    <string name="park_name_hint">Park Name</string>
+    <string name="add_favourite_dialog_title">Park Name</string>
+    <string name="add_favourite_dialog_message">Please enter a name for this parking spot</string>
+    <string name="submit">Submit</string>
+    <string name="cancel">Cancel</string>
+    <string name="invalid_park_name">Invalid park name: already used</string>
+    <string name="saved_park_message">Saved %1$s</string>
+    <string name="park_name_empty_error">Park name cannot be empty</string>
+
+    <!-- FavouritesActivity -->
+    <string name="favourites_list_empty">The favourites list is empty</string>
+    <string name="delete_park_dialog_title">Delete park?</string>
+    <string name="delete_park_dialog_message">Do you want to delete %1$s?</string>
+    <string name="deleted_park_message">DELETED %1$s</string>
+
 </resources>
