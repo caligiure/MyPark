@@ -1,0 +1,13 @@
+package com.example.mypark
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "parks")
+data class Park(
+    @PrimaryKey(autoGenerate = true)
+    val id: Int = 0,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double
+)

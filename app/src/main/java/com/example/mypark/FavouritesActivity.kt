@@ -1,22 +1,27 @@
 package com.example.mypark
 
-import android.content.Intent
-import android.content.SharedPreferences
 import androidx.appcompat.app.AppCompatActivity
 import android.os.Bundle
-import android.util.Log
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
+/**
+ * This activity displays a list of favorite parking spots.
+ * The user can select a favorite to view it on the map or long-press to delete it.
+ */
 class FavouritesActivity : AppCompatActivity() {
 
-    //dichiara sharedPreferences
-    private lateinit var favourites : SharedPreferences
+    // The Room database instance.
+    private lateinit var db: ParkDatabase
 
-    //dichiara componenti del layout
+    // UI elements
     private lateinit var layout: LinearLayout
     private lateinit var backButton: Button
 
@@ -24,84 +29,79 @@ class FavouritesActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_favourites)
 
-        favourites = getSharedPreferences("favourites", MODE_PRIVATE) //carica le shared preferences
-        //inizializza le componenti del layout
-        layout= findViewById(R.id.favouritesLinearLayout) //in questo layout visualizzerò la lista delle posizioni salvate
-        backButton= findViewById(R.id.favouritesBackButton)
+        // Initialize the database.
+        db = ParkDatabase.getDatabase(this)
 
-        buildParkList() //COSTRUISCE LA LISTA DEI PARCHEGGI SALVATI
+        // Initialize UI elements.
+        layout = findViewById(R.id.favouritesLinearLayout)
+        backButton = findViewById(R.id.favouritesBackButton)
 
-        backButton.setOnClickListener{
-            finish() //chiude l'activity corrente
+        // Build the list of favorite parking spots.
+        buildParkList()
+
+        backButton.setOnClickListener {
+            finish() // Close the activity.
         }
     }
 
-    //COSTRUISCE LA LISTA DEI PARCHEGGI SALVATI
-    private fun buildParkList(){
-        //ottengo la lista dei nomi dei parcheggi salvata nelle shared prefrences
-        val nameSet= favourites.getStringSet("nameSet", null)
-        if(nameSet==null || nameSet.size==0){
-            val tv= TextView(this)
-            tv.text= buildString { append("The favourites list is empty") }
-            layout.addView(tv)
-            return
-        }
-        for(name in nameSet){ //name=nome del parcheggio
-            //per ogni parcheggio (name) cerco i valori di latitudine e lognitudine
-            val lat= favourites.getFloat(name+"Lat", 39.364567F) //latitudine
-            val lon= favourites.getFloat(name+"Lon", 16.22573F) //longitudine
-            //COSTRUISCO UN BOTTONE
-            val button= Button(this)
-            button.text=name //il testo del bottone è il nome del parcheggio
-            button.setOnClickListener{
-                //premendo il bottone avvio la second activity per visualizzare il parcheggio corrispondente
-                startSecondActivity(lat.toDouble(), lon.toDouble())
-                finish() //chiudo l'activity corrente
+    /**
+     * Builds and displays the list of favorite parking spots.
+     */
+    private fun buildParkList() {
+        CoroutineScope(Dispatchers.IO).launch {
+            val parks = db.parkDao().getAllParks()
+            withContext(Dispatchers.Main) {
+                if (parks.isEmpty()) {
+                    val tv = TextView(this@FavouritesActivity)
+                    tv.text = getString(R.string.favourites_list_empty)
+                    layout.addView(tv)
+                } else {
+                    for (park in parks) {
+                        val button = Button(this@FavouritesActivity)
+                        button.text = park.name
+                        button.setOnClickListener {
+                            // Start SecondActivity to view the favorite.
+                            NavigationUtils.startSecondActivity(this@FavouritesActivity, park.latitude, park.longitude)
+                            finish()
+                        }
+                        button.isLongClickable = true
+                        button.setOnLongClickListener {
+                            // Show a dialog to confirm deletion on long-press.
+                            removePark(park)
+                            true // Consume the long-press event.
+                        }
+                        layout.addView(button)
+                    }
+                }
             }
-            button.isLongClickable = true
-            button.setOnLongClickListener{ //con una pressione prolungata cancello il parcheggio
-                removePark(name) //chiede all'utente conferma prima di cancellare il parcheggio
-                false
-            }
-            layout.addView(button) //aggiunge il bottone al layout
         }
     }
 
-    //chiede all'utente conferma prima di cancellare il parcheggio
-    private fun removePark(name:String) {
-        val builder= AlertDialog.Builder(this) // Crea l'oggetto AlertDialog Builder
-        builder.setTitle("Delete park?")              // Imposta il titolo
-        builder.setMessage("Do you want to delete $name?") // Imposta il messaggio
-        builder.setCancelable(true) //se l'utente preme al di fuori della dialog box il popup si cancella
-        builder.setPositiveButton("Yes") { _, _ ->
-            val editor= favourites.edit() //inizializza editor delle sharedPreferences
-            val nameSet= favourites.getStringSet("nameSet", null)
-            var newNameSet= mutableSetOf<String>()
-            if(nameSet!=null){
-                newNameSet=nameSet.toMutableSet()
-                newNameSet.remove(name)
-            } else {
-                Log.e("FAVOURITES_ACTIVITY", "nameSet not found when removing park: $name")
+    /**
+     * Shows a dialog to confirm the deletion of a favorite parking spot.
+     * @param park The park to delete.
+     */
+    private fun removePark(park: Park) {
+        val builder = AlertDialog.Builder(this)
+        builder.setTitle(getString(R.string.delete_park_dialog_title))
+        builder.setMessage(getString(R.string.delete_park_dialog_message, park.name))
+        builder.setCancelable(true)
+        builder.setPositiveButton(getString(R.string.yes)) { _, _ ->
+            CoroutineScope(Dispatchers.IO).launch {
+                db.parkDao().deletePark(park)
+                withContext(Dispatchers.Main) {
+                    // Show a confirmation message.
+                    Toast.makeText(this@FavouritesActivity, getString(R.string.deleted_park_message, park.name), Toast.LENGTH_SHORT).show()
+                    // Refresh the activity to show the updated list.
+                    NavigationUtils.startFavouritesActivity(this@FavouritesActivity)
+                    finish()
+                }
             }
-            editor.putStringSet("nameSet", newNameSet)
-            editor.remove(name+"Lat") //rimuove latitudine
-            editor.remove(name+"Lon") //rimuove longitudine
-            editor.apply()      //applica le modifiche al file
-            Toast.makeText(this, "DELETED $name", Toast.LENGTH_SHORT).show() //conferma all'utente la cancellazione
-            startActivity(Intent(this, FavouritesActivity::class.java)) //riavvia l'activity per visualizzare le modifiche
-            finish()
         }
-        builder.setNegativeButton("No") { dialog, _ ->
+        builder.setNegativeButton(getString(R.string.no)) { dialog, _ ->
             dialog.cancel()
         }
-        val alertDialog = builder.create() // crea la dialog box
-        alertDialog.show() //mostra la dialog box
-    }
-
-    private fun startSecondActivity(latitude:Double, longitude:Double){
-        val intent= Intent(this, SecondActivity::class.java) //crea Intent
-        intent.putExtra("latitude", latitude)
-        intent.putExtra("longitude", longitude)
-        startActivity(intent)   // avvio la second activity
+        val alertDialog = builder.create()
+        alertDialog.show()
     }
 }
