@@ -2,4 +2,9 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="glass_start_color">#80FFFFFF</color>
+    <color name="glass_end_color">#80D3D3D3</color>
+    <color name="glass_stroke_color">#80FFFFFF</color>
+    <color name="text_color_light">#FFFFFF</color>
+    <color name="background_light">#E0E0E0</color>
 </resources>
